@@ -141,6 +141,11 @@ def create_app(
         application.mount(
             "/static", StaticFiles(directory=static_dir, check_dir=True), name="static"
         )
+    models_dir = frontend / "models"
+    if models_dir.is_dir():
+        application.mount(
+            "/models", StaticFiles(directory=models_dir, check_dir=True), name="models"
+        )
     if app_settings.reports_root.is_dir():
         application.mount(
             "/reports",

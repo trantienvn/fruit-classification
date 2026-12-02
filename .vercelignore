@@ -4,9 +4,8 @@ api/
 app/
 src/
 /data/
-models/
-reports/
-reports/
+/models/
+/reports/
 tests/
 export_onnx.py
 requirements.txt

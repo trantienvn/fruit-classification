@@ -110,7 +110,7 @@ function renderReports() {
         <p class="report-desc">${escapeHtml(r.desc)}</p>
       </div>
       <div class="report-img-wrap">
-        <img src="static/img/${encodeURIComponent(r.file)}" alt="${escapeHtml(r.title)}" loading="lazy">
+        <img src="./reports/${encodeURIComponent(r.file)}" alt="${escapeHtml(r.title)}" loading="lazy">
         <div class="report-missing is-hidden">Chưa có ảnh báo cáo tương ứng.</div>
       </div>
     </article>

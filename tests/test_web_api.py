@@ -94,6 +94,27 @@ def test_health_and_frontend_pages_are_served(tmp_path: Path) -> None:
         assert client.get("/pages/not-allowed.html").status_code == 404
 
 
+def test_frontend_models_are_served(tmp_path: Path) -> None:
+    frontend_root = tmp_path / "frontend"
+    models_root = frontend_root / "models"
+    models_root.mkdir(parents=True)
+    (frontend_root / "index.html").write_text("<html></html>", encoding="utf-8")
+    (models_root / "config.json").write_text(json.dumps({"backbone": "test"}), encoding="utf-8")
+    settings = Settings(
+        model_dir=tmp_path / "model-artifacts",
+        history_db=tmp_path / "history.sqlite3",
+        frontend_root=frontend_root,
+        reports_root=tmp_path / "reports",
+        max_upload_bytes=10 * 1024 * 1024,
+    )
+
+    with TestClient(create_app(settings, StubClassifier)) as client:
+        response = client.get("/models/config.json")
+
+    assert response.status_code == 200
+    assert response.json() == {"backbone": "test"}
+
+
 def test_feature_importance_report_is_served(tmp_path: Path) -> None:
     reports_root = tmp_path / "reports"
     reports_root.mkdir()

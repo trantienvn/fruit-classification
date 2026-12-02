@@ -21,8 +21,7 @@ export function renderStatistics(data) {
   document.querySelector("#stats-latest").textContent = data.latest_at
     ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(data.latest_at))
     : "Chưa có";
-  document.querySelector("#stats-class-chart").innerHTML = "";
-  renderBars(data.by_class.map((row) => ({ ...row, label: classLabel(row.class_name) })), "label", document.querySelector("#stats-class-chart"));
+  renderClassDistribution(data.by_class, Number(data.total_predictions) || 0);
   renderDays(data.by_day);
   renderBars(data.by_fruit.map((row) => ({ ...row, label: fruitLabel(row.fruit) })), "label", document.querySelector("#stats-fruit-chart"));
   renderBars(data.by_ripeness.map((row) => ({ ...row, label: ripenessLabel(row.ripeness) })), "label", document.querySelector("#stats-ripeness-chart"));
@@ -37,6 +36,30 @@ export async function mount() {
       if (chart) chart.innerHTML = `<p class="chart-empty">${escapeHtml(error.message)}</p>`;
     });
   }
+}
+
+function renderClassDistribution(rows, total) {
+  const container = document.querySelector("#stats-class-chart");
+  const ranked = (rows || [])
+    .map((row) => ({ ...row, count: Number(row.count) || 0, label: classLabel(row.class_name) }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "vi"));
+  const maximum = Math.max(1, ...ranked.map((row) => row.count));
+  const leader = ranked[0];
+  const leaderText = leader && leader.count
+    ? `<div class="distribution-leader"><span>Được phân loại nhiều nhất</span><strong>${escapeHtml(leader.label)}</strong><b>${number(leader.count)} lượt · ${((leader.count / Math.max(1, total)) * 100).toFixed(1)}%</b></div>`
+    : "";
+
+  container.innerHTML = `${leaderText}<div class="class-distribution-list">${ranked.map((row, index) => {
+    const share = total ? (row.count / total) * 100 : 0;
+    const width = row.count ? Math.max(5, (row.count / maximum) * 100) : 0;
+    return `<div class="class-distribution-row ${index === 0 && row.count ? "is-leader" : ""}" title="${escapeHtml(row.label)}: ${number(row.count)} lượt (${share.toFixed(1)}%)">
+      <span class="class-rank">${index + 1}</span>
+      <span class="class-distribution-label">${escapeHtml(row.label)}</span>
+      <span class="class-distribution-track"><span style="width:${width}%"></span></span>
+      <strong class="class-distribution-count">${number(row.count)}</strong>
+      <span class="class-distribution-share">${share.toFixed(1)}%</span>
+    </div>`;
+  }).join("")}</div>`;
 }
 
 function renderBars(rows, labelKey, container) {

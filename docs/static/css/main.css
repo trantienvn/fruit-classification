@@ -280,6 +280,20 @@ h1, h2 { color: var(--ink); }
 .chart-track { height: 7px; overflow: hidden; border-radius: 6px; background: #edf1eb; }
 .chart-fill { height: 100%; min-width: 0; border-radius: inherit; background: #7aa57e; }
 .chart-value { color: #69796d; font-size: 9px; text-align: right; }
+.distribution-leader { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 10px; margin-bottom: 13px; padding: 9px 11px; border: 1px solid #cfe3d1; border-radius: 6px; background: #f1f8f0; }
+.distribution-leader span { color: #65806a; font-size: 9px; }
+.distribution-leader strong { color: #245a38; font-size: 11px; }
+.distribution-leader b { color: #467451; font-size: 9px; white-space: nowrap; }
+.class-distribution-list { display: grid; gap: 8px; }
+.class-distribution-row { display: grid; grid-template-columns: 19px minmax(112px, 1.2fr) minmax(70px, 2fr) 25px 38px; align-items: center; gap: 8px; }
+.class-rank { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: #edf1eb; color: #718076; font-size: 9px; font-weight: 700; }
+.class-distribution-row.is-leader .class-rank { background: #d99744; color: #fff; }
+.class-distribution-label { overflow: hidden; color: #53665a; font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.class-distribution-track { height: 9px; overflow: hidden; border-radius: 6px; background: #e8eee6; }
+.class-distribution-track span { display: block; height: 100%; border-radius: inherit; background: #6f9e77; }
+.class-distribution-row.is-leader .class-distribution-track span { background: #d08b3b; }
+.class-distribution-count { color: #435b49; font-size: 10px; text-align: right; }
+.class-distribution-share { color: #849087; font-size: 9px; text-align: right; }
 .chart-empty { padding: 13px 0; color: #8d988f; font-size: 10px; }
 .day-chart { display: flex; min-height: 142px; align-items: flex-end; justify-content: space-around; gap: 10px; padding: 8px 4px 0; border-bottom: 1px solid var(--line); }
 .day-column { display: flex; height: 130px; min-width: 28px; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; }

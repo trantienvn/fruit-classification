@@ -97,7 +97,7 @@ Hệ thống hoạt động theo quy trình khép kín từ tiền xử lý, tă
 
 ## 📊 Tập Dữ Liệu Thực Nghiệm (Dataset)
 
-Bộ dữ liệu phân loại được lưu trữ và tổ chức khoa học tại thư mục [`data/processed/dataset/`](data/README.md), gồm **9 lớp** được kết hợp từ 3 loại trái cây và 3 cấp độ chín/chất lượng:
+Bộ dữ liệu phân loại được lưu trữ và tổ chức khoa học tại thư mục [`data/processed/dataset/`](data/README.md), gồm **9 lớp** được kết hợp từ 3 loại trái cây và 3 cấp độ chín/chất lượng. Repository của dataset: [fruit-classification-dataset](https://github.com/trantienvn/fruit-classification-dataset).
 
 * **Cam**: `cam-chua-chin` (Cam xanh), `cam-chin` (Cam chín vàng/cam), `cam-hong` (Cam bị mốc/thối/hỏng).
 * **Chuối**: `chuoi-chua-chin` (Chuối xanh), `chuoi-chin` (Chuối chín vàng), `chuoi-hong` (Chuối thâm đen/lên men/hỏng).

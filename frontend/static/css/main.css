@@ -281,7 +281,7 @@ h1, h2 { color: var(--ink); }
 .chart-row { display: grid; grid-template-columns: minmax(90px, 1.2fr) minmax(65px, 2fr) 27px; align-items: center; gap: 9px; }
 .chart-label { overflow: hidden; color: #627267; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .chart-track { height: 7px; overflow: hidden; border-radius: 6px; background: #edf1eb; }
-.chart-fill { height: 100%; min-width: 0; border-radius: inherit; background: #7aa57e; }
+.chart-fill { display: block; height: 100%; min-width: 0; border-radius: inherit; background: #7aa57e; }
 .chart-value { color: #69796d; font-size: 9px; text-align: right; }
 .distribution-leader { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 10px; margin-bottom: 13px; padding: 9px 11px; border: 1px solid #cfe3d1; border-radius: 6px; background: #f1f8f0; }
 .distribution-leader span { color: #65806a; font-size: 9px; }

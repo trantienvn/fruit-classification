@@ -46,8 +46,8 @@ function compactHistoryItem(item) {
     class_name: String(item.class_name || "").slice(0, 80),
     fruit_type: String(item.fruit_type || "").slice(0, 40),
     ripeness: String(item.ripeness || "").slice(0, 40),
-    confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : null,
-    processing_time_ms: Number.isFinite(processingTime) ? Math.max(0, Math.min(600000, processingTime)) : null,
+    confidence: Number.isFinite(confidence) ? Number(Math.max(0, Math.min(1, confidence)).toFixed(6)) : null,
+    processing_time_ms: Number.isFinite(processingTime) ? Math.round(Math.max(0, Math.min(600000, processingTime))) : null,
   };
 }
 

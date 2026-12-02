@@ -465,6 +465,7 @@ export function unmount() {
     previewUrl = null;
   }
   selectedFile = null;
+  delete document.documentElement.dataset.ripeness;
   if (pasteListener) {
     window.removeEventListener("paste", pasteListener);
     pasteListener = null;

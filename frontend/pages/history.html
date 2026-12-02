@@ -1,9 +1,22 @@
 <section class="page-heading-block page-heading-row">
-  <div><p class="eyebrow">Các lượt đã lưu</p><h1>Lịch sử phân loại.</h1><p>Chỉ lưu tên tệp và kết quả; ảnh tải lên không được lưu.</p></div>
+  <div><p class="eyebrow">Lịch sử & thống kê dùng chung</p><h1>Những gì hệ thống đã thấy.</h1><p>Lưu tên tệp và kết quả phân loại; ảnh tải lên không được lưu.</p></div>
   <button class="button button-outline-danger" id="clear-history" type="button" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg>
-    Xóa lịch sử
+    Xóa lịch sử cục bộ
   </button>
+</section>
+
+<section class="metric-grid stats-summary history-stats-summary">
+  <article class="metric-tile metric-featured"><span class="metric-label">Tổng lượt phân loại</span><strong class="metric-value" id="stats-total">—</strong><span class="metric-caption">Từ lịch sử dùng chung</span></article>
+  <article class="metric-tile"><span class="metric-label">Nhãn đã xuất hiện</span><strong class="metric-value" id="stats-classes">—</strong><span class="metric-caption">Trên 9 lớp của model</span></article>
+  <article class="metric-tile"><span class="metric-label">Lượt gần nhất</span><strong class="metric-value metric-date" id="stats-latest">—</strong><span class="metric-caption">Theo giờ UTC</span></article>
+</section>
+
+<section class="stats-grid history-stats-grid">
+  <article class="panel chart-panel"><div class="panel-heading"><div><p class="eyebrow">9 lớp kết hợp</p><h2>Lượt theo nhãn</h2></div></div><div id="stats-class-chart" class="chart-list"></div></article>
+  <article class="panel chart-panel"><div class="panel-heading"><div><p class="eyebrow">7 ngày gần nhất</p><h2>Hoạt động theo ngày</h2></div></div><div id="stats-day-chart" class="day-chart"></div></article>
+  <article class="panel chart-panel"><div class="panel-heading"><div><p class="eyebrow">Nhóm trái cây</p><h2>Cam, chuối và xoài</h2></div></div><div id="stats-fruit-chart" class="chart-list"></div></article>
+  <article class="panel chart-panel"><div class="panel-heading"><div><p class="eyebrow">Trạng thái</p><h2>Phân bố theo trạng thái</h2></div></div><div id="stats-ripeness-chart" class="chart-list"></div></article>
 </section>
 
 <section class="panel history-panel">

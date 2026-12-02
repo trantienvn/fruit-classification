@@ -1,51 +1,126 @@
 /**
- * history-store.js — Quản lý kho lịch sử phân loại trực tiếp trong trình duyệt qua IndexedDB
- * (kèm fallback localStorage an toàn), thay thế hoàn toàn SQLite backend khi chạy tĩnh trên Vercel.
+ * history-store.js — Lưu metadata lịch sử phân loại.
+ * Supabase là kho dùng chung; IndexedDB/localStorage chỉ là fallback khi chưa cấu hình
+ * hoặc mạng/database tạm thời không khả dụng.
  */
 
 import { CLASS_NAMES, FRUIT_NAMES, RIPENESS_NAMES } from "./labels.js";
+import { SUPABASE_ANON_KEY, SUPABASE_ENABLED, SUPABASE_URL } from "./supabase-config.js";
 
 const DB_NAME = "fruit_classification_db";
 const STORE_NAME = "predictions";
 const DB_VERSION = 1;
 const MAX_HISTORY_ITEMS = 50;
+const SUPABASE_TABLE = "prediction_history";
 
-/**
- * Tạo thumbnail nhỏ (tối đa 70x70 px) dạng DataURL nén JPEG để tiết kiệm dung lượng lưu trữ.
- */
-export async function createThumbnail(fileOrBlob) {
-  try {
-    const bitmap = await createImageBitmap(fileOrBlob);
-    const maxSize = 70;
-    let w = bitmap.width;
-    let h = bitmap.height;
-
-    if (w > h) {
-      if (w > maxSize) {
-        h = Math.round((h * maxSize) / w);
-        w = maxSize;
-      }
-    } else {
-      if (h > maxSize) {
-        w = Math.round((w * maxSize) / h);
-        h = maxSize;
-      }
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    return canvas.toDataURL("image/jpeg", 0.75);
-  } catch (err) {
-    return null;
-  }
+function supabaseHeaders(extra = {}) {
+  return {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    ...extra,
+  };
 }
 
-/**
- * Mở kết nối IndexedDB.
- */
+async function supabaseRequest(path, options = {}) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: supabaseHeaders({
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Supabase ${response.status}: ${detail || response.statusText}`);
+  }
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+function compactHistoryItem(item) {
+  const confidence = Number(item.confidence);
+  const processingTime = Number(item.processing_time_ms);
+  return {
+    filename: String(item.filename || "anh-trai-cay.jpg").slice(0, 255),
+    class_name: String(item.class_name || "").slice(0, 80),
+    fruit_type: String(item.fruit_type || "").slice(0, 40),
+    ripeness: String(item.ripeness || "").slice(0, 40),
+    confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : null,
+    processing_time_ms: Number.isFinite(processingTime) ? Math.max(0, Math.min(600000, processingTime)) : null,
+  };
+}
+
+async function addSharedHistory(predictionData) {
+  const rows = await supabaseRequest(SUPABASE_TABLE, {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(compactHistoryItem(predictionData)),
+  });
+  return rows?.[0] || predictionData;
+}
+
+async function listSharedHistory({
+  limit = 50,
+  offset = 0,
+  query = "",
+  className = "",
+} = {}) {
+  const search = new URLSearchParams({
+    select: "id,filename,class_name,fruit_type,ripeness,confidence,processing_time_ms,created_at",
+    order: "created_at.desc",
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (query.trim()) search.set("filename", `ilike.*${query.trim()}*`);
+  if (className) search.set("class_name", `eq.${className}`);
+
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?${search}`, {
+    headers: supabaseHeaders({ Prefer: "count=exact" }),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Supabase ${response.status}: ${detail || response.statusText}`);
+  }
+  const rows = await response.json();
+  const contentRange = response.headers.get("Content-Range") || "*/0";
+  const total = Number(contentRange.split("/")[1]);
+  return {
+    items: rows || [],
+    total: Number.isFinite(total) ? total : (rows || []).length,
+    limit,
+    offset,
+  };
+}
+
+async function getSharedStatistics() {
+  const result = await supabaseRequest("rpc/get_prediction_statistics", {
+    method: "POST",
+    body: "{}",
+  });
+  return normalizeStatistics(Array.isArray(result) ? result[0] : result || {});
+}
+
+function normalizeStatistics(data) {
+  const byClassMap = Object.fromEntries(CLASS_NAMES.map((name) => [name, 0]));
+  const byFruitMap = Object.fromEntries(FRUIT_NAMES.map((name) => [name, 0]));
+  const byRipenessMap = Object.fromEntries(RIPENESS_NAMES.map((name) => [name, 0]));
+
+  for (const row of data.by_class || []) byClassMap[row.class_name || row.name] = Number(row.count) || 0;
+  for (const row of data.by_fruit || []) byFruitMap[row.fruit || row.name] = Number(row.count) || 0;
+  for (const row of data.by_ripeness || []) byRipenessMap[row.ripeness || row.name] = Number(row.count) || 0;
+
+  return {
+    total_predictions: Number(data.total_predictions) || 0,
+    unique_classes: Number(data.unique_classes) || 0,
+    latest_at: data.latest_at || null,
+    by_class: Object.entries(byClassMap).map(([name, count]) => ({ name, class_name: name, count })),
+    by_fruit: Object.entries(byFruitMap).map(([name, count]) => ({ name, fruit: name, count })),
+    by_ripeness: Object.entries(byRipenessMap).map(([name, count]) => ({ name, ripeness: name, count })),
+    by_day: data.by_day || [],
+  };
+}
+
 function openDB() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") {
@@ -67,66 +142,84 @@ function openDB() {
   });
 }
 
-/**
- * Thêm một mục lịch sử dự đoán mới.
- */
-export async function addHistory(predictionData, fileOrBlob = null) {
-  const item = {
-    ...predictionData,
-    id: predictionData.id || Date.now(),
-    thumbnail: fileOrBlob ? await createThumbnail(fileOrBlob) : null,
-  };
+export async function createThumbnail(fileOrBlob) {
+  try {
+    const bitmap = await createImageBitmap(fileOrBlob);
+    const maxSize = 70;
+    let w = bitmap.width;
+    let h = bitmap.height;
+    if (w > h && w > maxSize) {
+      h = Math.round((h * maxSize) / w);
+      w = maxSize;
+    } else if (h >= w && h > maxSize) {
+      w = Math.round((w * maxSize) / h);
+      h = maxSize;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+    return canvas.toDataURL("image/jpeg", 0.75);
+  } catch {
+    return null;
+  }
+}
 
+async function saveLocalHistory(item) {
   try {
     const db = await openDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      store.put(item);
-      tx.oncomplete = () => resolve();
+      tx.objectStore(STORE_NAME).put(item);
+      tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
-
-    // Cắt tỉa nếu vượt quá 50 mục
     await pruneHistory();
-  } catch (err) {
-    // Fallback sang localStorage nếu IndexedDB lỗi
+  } catch {
+    const existing = getLocalStorageItems();
+    existing.unshift(item);
+    if (existing.length > MAX_HISTORY_ITEMS) existing.length = MAX_HISTORY_ITEMS;
     try {
-      const existing = getLocalStorageItems();
-      existing.unshift(item);
-      if (existing.length > MAX_HISTORY_ITEMS) existing.length = MAX_HISTORY_ITEMS;
       localStorage.setItem("fruit_history", JSON.stringify(existing));
-    } catch (e) {
-      console.warn("Không thể lưu lịch sử vào localStorage:", e);
+    } catch (error) {
+      console.warn("Không thể lưu lịch sử cục bộ:", error);
+    }
+  }
+}
+
+export async function addHistory(predictionData, fileOrBlob = null) {
+  if (SUPABASE_ENABLED) {
+    try {
+      return await addSharedHistory(predictionData);
+    } catch (error) {
+      console.warn("Không thể lưu lịch sử dùng chung, chuyển sang lưu cục bộ:", error);
     }
   }
 
-  return item;
+  const localItem = {
+    ...predictionData,
+    id: predictionData.id || Date.now(),
+    thumbnail: fileOrBlob ? await createThumbnail(fileOrBlob) : null,
+  };
+  await saveLocalHistory(localItem);
+  return localItem;
 }
 
-/**
- * Cắt bớt các mục cũ nếu vượt quá 50 mục.
- */
 async function pruneHistory() {
   try {
     const db = await openDB();
     const items = await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => reject(req.error);
+      const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
     });
-
     if (items.length > MAX_HISTORY_ITEMS) {
       items.sort((a, b) => b.id - a.id);
-      const toDelete = items.slice(MAX_HISTORY_ITEMS);
       const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      toDelete.forEach((it) => store.delete(it.id));
+      items.slice(MAX_HISTORY_ITEMS).forEach((item) => tx.objectStore(STORE_NAME).delete(item.id));
     }
-  } catch (e) {
-    // Bỏ qua lỗi prune
+  } catch {
+    // Fallback cục bộ không cần chặn việc phân loại.
   }
 }
 
@@ -134,76 +227,68 @@ function getLocalStorageItems() {
   try {
     const raw = localStorage.getItem("fruit_history");
     return raw ? JSON.parse(raw) : [];
-  } catch (e) {
+  } catch {
     return [];
   }
 }
 
-/**
- * Liệt kê lịch sử có hỗ trợ tìm kiếm, lọc và phân trang.
- */
-export async function listHistory({
-  limit = 50,
-  offset = 0,
-  query = "",
-  className = "",
-} = {}) {
+async function listLocalHistory({ limit = 50, offset = 0, query = "", className = "" } = {}) {
   let allItems = [];
-
   try {
     const db = await openDB();
     allItems = await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => reject(req.error);
+      const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
     });
-  } catch (err) {
+  } catch {
     allItems = getLocalStorageItems();
   }
 
-  // Sắp xếp mới nhất lên đầu
   allItems.sort((a, b) => (b.id || 0) - (a.id || 0));
-
   let filtered = allItems;
   if (query) {
     const q = query.toLowerCase().trim();
-    filtered = filtered.filter((it) =>
-      (it.filename && it.filename.toLowerCase().includes(q)) ||
-      (it.class_name && it.class_name.toLowerCase().includes(q)) ||
-      (it.class_name_vi && it.class_name_vi.toLowerCase().includes(q))
+    filtered = filtered.filter((item) =>
+      (item.filename && item.filename.toLowerCase().includes(q)) ||
+      (item.class_name && item.class_name.toLowerCase().includes(q)) ||
+      (item.class_name_vi && item.class_name_vi.toLowerCase().includes(q))
     );
   }
-  if (className) {
-    filtered = filtered.filter((it) => it.class_name === className);
-  }
-
-  const total = filtered.length;
-  const items = filtered.slice(offset, offset + limit);
-
-  return { items, total, limit, offset };
+  if (className) filtered = filtered.filter((item) => item.class_name === className);
+  return { items: filtered.slice(offset, offset + limit), total: filtered.length, limit, offset };
 }
 
-/**
- * Xóa toàn bộ lịch sử.
- */
+export async function listHistory({ limit = 50, offset = 0, query = "", className = "" } = {}) {
+  if (SUPABASE_ENABLED) {
+    try {
+      return await listSharedHistory({ limit, offset, query, className });
+    } catch (error) {
+      console.warn("Không thể đọc lịch sử dùng chung, chuyển sang lịch sử cục bộ:", error);
+    }
+  }
+  return listLocalHistory({ limit, offset, query, className });
+}
+
 export async function clearHistory() {
+  if (SUPABASE_ENABLED) {
+    throw new Error("Lịch sử dùng chung không hỗ trợ xóa toàn bộ từ trình duyệt.");
+  }
   let deletedCount = 0;
   try {
     const db = await openDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
-      const countReq = store.count();
-      countReq.onsuccess = () => {
-        deletedCount = countReq.result;
+      const countRequest = store.count();
+      countRequest.onsuccess = () => {
+        deletedCount = countRequest.result;
         store.clear();
       };
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
-  } catch (err) {
+  } catch {
     const items = getLocalStorageItems();
     deletedCount = items.length;
     localStorage.removeItem("fruit_history");
@@ -211,75 +296,41 @@ export async function clearHistory() {
   return { deleted: deletedCount };
 }
 
-/**
- * Tính toán thống kê phục vụ trang Tổng quan (Dashboard) và Thống kê (Statistics).
- */
-export async function getStatistics() {
-  const { items } = await listHistory({ limit: 500 });
-
-  const total = items.length;
-  const uniqueClassSet = new Set(items.map((i) => i.class_name).filter(Boolean));
-
-  const byClassMap = {};
-  CLASS_NAMES.forEach((cls) => {
-    byClassMap[cls] = 0;
-  });
-
-  const byFruitMap = {};
-  FRUIT_NAMES.forEach((fr) => {
-    byFruitMap[fr] = 0;
-  });
-
-  const byRipenessMap = {};
-  RIPENESS_NAMES.forEach((rp) => {
-    byRipenessMap[rp] = 0;
-  });
-
+async function getLocalStatistics() {
+  const { items } = await listLocalHistory({ limit: 500 });
+  const byClassMap = Object.fromEntries(CLASS_NAMES.map((name) => [name, 0]));
+  const byFruitMap = Object.fromEntries(FRUIT_NAMES.map((name) => [name, 0]));
+  const byRipenessMap = Object.fromEntries(RIPENESS_NAMES.map((name) => [name, 0]));
   const byDayMap = {};
 
   items.forEach((item) => {
-    const cls = item.class_name;
-    if (byClassMap[cls] !== undefined) byClassMap[cls]++;
-
-    const fr = item.fruit_type;
-    if (byFruitMap[fr] !== undefined) byFruitMap[fr]++;
-
-    const rp = item.ripeness;
-    if (byRipenessMap[rp] !== undefined) byRipenessMap[rp]++;
-
+    if (byClassMap[item.class_name] !== undefined) byClassMap[item.class_name]++;
+    if (byFruitMap[item.fruit_type] !== undefined) byFruitMap[item.fruit_type]++;
+    if (byRipenessMap[item.ripeness] !== undefined) byRipenessMap[item.ripeness]++;
     if (item.created_at) {
       const day = item.created_at.slice(0, 10);
       byDayMap[day] = (byDayMap[day] || 0) + 1;
     }
   });
 
-  const by_class = Object.entries(byClassMap).map(([name, count]) => ({
-    name,
-    class_name: name,
-    count,
-  }));
-  const by_fruit = Object.entries(byFruitMap).map(([name, count]) => ({
-    name,
-    fruit: name,
-    count,
-  }));
-  const by_ripeness = Object.entries(byRipenessMap).map(([name, count]) => ({
-    name,
-    ripeness: name,
-    count,
-  }));
-  const by_day = Object.entries(byDayMap)
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .slice(-7)
-    .map(([date, count]) => ({ date, count }));
-
-  return {
-    total_predictions: total,
-    unique_classes: uniqueClassSet.size,
+  return normalizeStatistics({
+    total_predictions: items.length,
+    unique_classes: new Set(items.map((item) => item.class_name).filter(Boolean)).size,
     latest_at: items[0]?.created_at || null,
-    by_class,
-    by_fruit,
-    by_ripeness,
-    by_day,
-  };
+    by_class: Object.entries(byClassMap).map(([class_name, count]) => ({ class_name, count })),
+    by_fruit: Object.entries(byFruitMap).map(([fruit, count]) => ({ fruit, count })),
+    by_ripeness: Object.entries(byRipenessMap).map(([ripeness, count]) => ({ ripeness, count })),
+    by_day: Object.entries(byDayMap).sort((a, b) => a[0].localeCompare(b[0])).slice(-7).map(([date, count]) => ({ date, count })),
+  });
+}
+
+export async function getStatistics() {
+  if (SUPABASE_ENABLED) {
+    try {
+      return await getSharedStatistics();
+    } catch (error) {
+      console.warn("Không thể đọc thống kê dùng chung, chuyển sang thống kê cục bộ:", error);
+    }
+  }
+  return getLocalStatistics();
 }

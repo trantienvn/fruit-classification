@@ -5,7 +5,8 @@ const routes = {
   dashboard: { title: "Tổng quan", module: () => import("./pages/dashboard.js") },
   recognition: { title: "Nhận diện ảnh", module: () => import("./pages/recognition.js") },
   history: { title: "Lịch sử", module: () => import("./pages/history.js") },
-  statistics: { title: "Thống kê", module: () => import("./pages/statistics.js") },
+  // Tương thích bookmark cũ sau khi gộp Thống kê vào Lịch sử.
+  statistics: { title: "Lịch sử", module: () => import("./pages/history.js") },
   "model-info": { title: "Thông tin mô hình", module: () => import("./pages/model-info.js") },
 };
 
@@ -67,7 +68,7 @@ async function renderRoute() {
   try {
     const currentVer = getCurrentVersion();
     const [markup, controller] = await Promise.all([
-      fetch(`./pages/${routeName}.html?v=${encodeURIComponent(currentVer)}`, { cache: "no-cache" }).then((response) => {
+      fetch(new URL(`./pages/${routeName}.html?v=${encodeURIComponent(currentVer)}`, document.baseURI), { cache: "no-cache" }).then((response) => {
         if (!response.ok) throw new Error("Không tải được nội dung trang.");
         return response.text();
       }),

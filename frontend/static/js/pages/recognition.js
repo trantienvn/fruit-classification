@@ -260,7 +260,7 @@ async function loadSampleGallery() {
   if (!container) return;
 
   try {
-    let res = await fetch("/static/data/samples.json");
+    let res = await fetch(new URL("./static/data/samples.json", document.baseURI));
     if (!res.ok) res = await fetch("static/data/samples.json");
     if (!res.ok) return;
     const samples = await res.json();
@@ -285,7 +285,7 @@ async function loadSampleGallery() {
 
         feedbackDL(`Đang nạp ảnh mẫu "${sampleName}"...`, false);
         try {
-          let imgRes = await fetch(imgPath.startsWith("/") ? imgPath : `/${imgPath}`);
+          let imgRes = await fetch(new URL(imgPath.replace(/^\//, ""), document.baseURI));
           if (!imgRes.ok) imgRes = await fetch(imgPath);
           const blob = await imgRes.blob();
           const file = new File([blob], `${btn.dataset.id}.jpg`, { type: "image/jpeg" });

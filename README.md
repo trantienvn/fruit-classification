@@ -268,6 +268,16 @@ Dự án đã được cấu hình tối ưu để sẵn sàng triển khai lên
 * Bộ thư viện sản xuất [`requirements.txt`](requirements.txt) được tinh giản (<200 MB), hoàn toàn tương thích với giới hạn dung lượng nghiêm ngặt của AWS Lambda và Vercel.
 * Do hỗ trợ **ONNX Runtime Web**, ứng dụng thậm chí có thể hoạt động hoàn toàn như một trang Web tĩnh (Static Web App), người dùng ở khắp nơi trên thế giới đều có thể phân loại ảnh với tốc độ tức thì mà không cần server GPU đắt đỏ.
 
+### GitHub Pages & lịch sử dùng chung qua Supabase
+
+Đồng bộ frontend sang thư mục `docs/` để triển khai GitHub Pages:
+
+```powershell
+python scripts/sync_frontend_to_docs.py
+```
+
+Frontend tĩnh lưu lịch sử dùng chung vào Supabase với metadata gọn nhẹ: tên tệp, nhãn, loại quả, trạng thái, độ tin cậy, thời gian xử lý và thời điểm; ảnh đầu vào không được tải lên. Trước khi sử dụng, chạy [`supabase/schema.sql`](supabase/schema.sql) trong Supabase SQL Editor. Chỉ đặt `anon/publishable key` trong [`supabase-config.js`](frontend/static/js/supabase-config.js), tuyệt đối không đưa `service_role key` vào frontend.
+
 ```powershell
 # Triển khai nhanh bằng Vercel CLI
 vercel --prod

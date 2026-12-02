@@ -86,7 +86,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .state-indicator, .backend-pill i { width: 7px; height: 7px; border-radius: 50%; background: #d2a64b; box-shadow: 0 0 0 3px rgba(210,166,75,.12); flex-shrink: 0; }
 .state-indicator.is-ready, .backend-pill.is-ready i { background: #80c18c; box-shadow: 0 0 0 3px rgba(128,193,140,.15); }
 .state-indicator.is-error, .backend-pill.is-error i { background: #e28775; box-shadow: 0 0 0 3px rgba(226,135,117,.15); }
-.sidebar-project { margin-top: 22px; color: #9eb4a2; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-repo-link { display: block; margin-top: 16px; color: var(--leaf-light); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-repo-link:hover { color: var(--white); text-decoration: underline; }
+.sidebar-project { margin-top: 12px; color: #9eb4a2; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar-project span { padding: 0 4px; color: #6f8d78; }
 
 .main-column { min-height: 100vh; margin-left: 250px; transition: margin-left .25s cubic-bezier(0.4, 0, 0.2, 1); }
@@ -864,7 +866,8 @@ h1, h2 { color: var(--ink); }
   .app-shell.is-nav-collapsed .backend-state-text {
     display: none;
   }
-  .app-shell.is-nav-collapsed .sidebar-project {
+  .app-shell.is-nav-collapsed .sidebar-project,
+  .app-shell.is-nav-collapsed .sidebar-repo-link {
     display: none;
   }
   .app-shell.is-nav-collapsed .sidebar-bottom {

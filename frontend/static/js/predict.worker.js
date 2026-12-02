@@ -25,7 +25,7 @@ function getModelUrl(fileName) {
   try {
     return new URL(`../../models/${fileName}`, self.location.href).href;
   } catch (e) {
-    return `/models/${fileName}`;
+    return new URL(`./models/${fileName}`, self.location.href).href;
   }
 }
 

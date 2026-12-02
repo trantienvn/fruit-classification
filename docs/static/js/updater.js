@@ -6,7 +6,7 @@
 const VERSION_ENDPOINT = "./version.json";
 const STORAGE_KEY_VERSION = "fruit_app_version";
 const STORAGE_KEY_BUILD_TIME = "fruit_app_build_time";
-const DEFAULT_VERSION = "1.3.0";
+const DEFAULT_VERSION = "1.4.0";
 
 /**
  * Hiển thị thông báo Toast ở góc màn hình.

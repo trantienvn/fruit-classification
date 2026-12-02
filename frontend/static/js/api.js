@@ -1,7 +1,7 @@
 /**
  * api.js — Tầng tương thích Client-Side (Client-Only Facade).
  * Chuyển toàn bộ các lời gọi API cũ (/api/*) sang thực thi trực tiếp trên trình duyệt
- * qua onnxruntime-web (predict.js) và IndexedDB (history-store.js).
+ * qua onnxruntime-web (predict.js), Supabase và fallback IndexedDB (history-store.js).
  */
 
 import { predict, onModelStatus, switchModel } from "./predict.js";
@@ -43,7 +43,7 @@ export async function get(path, params = {}) {
   if (path.includes("/api/model-info") || path === "/model-info") {
     let config = {};
     try {
-      const res = await fetch("/models/config.json");
+      const res = await fetch(new URL("./models/config.json", document.baseURI));
       if (res.ok) {
         config = await res.json();
       }
@@ -70,13 +70,13 @@ export async function get(path, params = {}) {
       reports: [
         {
           title: "Sơ đồ xu hướng Loss theo Epoch",
-          url: "/static/img/loss_curve.png",
+          url: "./static/img/loss_curve.png",
           type: "loss_curve",
           description: "Đường cong Cross-Entropy Loss qua các Epoch huấn luyện.",
         },
         {
           title: "Tiến trình huấn luyện & Tốc độ hội tụ",
-          url: "/static/img/epoch_training.png",
+          url: "./static/img/epoch_training.png",
           type: "training_metrics",
           description: "Mối tương quan giữa hàm mất mát và độ chính xác phân loại.",
         },
@@ -86,7 +86,12 @@ export async function get(path, params = {}) {
 
   // 3. Lịch sử dự đoán
   if (path.includes("/api/history") || path === "/history") {
-    return listHistory(params);
+    return listHistory({
+      limit: params.limit,
+      offset: params.offset,
+      query: params.q || params.query,
+      className: params.class_name || params.className,
+    });
   }
 
   // 4. Thống kê tổng hợp

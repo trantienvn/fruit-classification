@@ -15,19 +15,22 @@ function renderDays(rows) {
   }).join("");
 }
 
+export function renderStatistics(data) {
+  document.querySelector("#stats-total").textContent = number(data.total_predictions);
+  document.querySelector("#stats-classes").textContent = `${data.unique_classes} / 9`;
+  document.querySelector("#stats-latest").textContent = data.latest_at
+    ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(data.latest_at))
+    : "Chưa có";
+  document.querySelector("#stats-class-chart").innerHTML = "";
+  renderBars(data.by_class.map((row) => ({ ...row, label: classLabel(row.class_name) })), "label", document.querySelector("#stats-class-chart"));
+  renderDays(data.by_day);
+  renderBars(data.by_fruit.map((row) => ({ ...row, label: fruitLabel(row.fruit) })), "label", document.querySelector("#stats-fruit-chart"));
+  renderBars(data.by_ripeness.map((row) => ({ ...row, label: ripenessLabel(row.ripeness) })), "label", document.querySelector("#stats-ripeness-chart"));
+}
+
 export async function mount() {
   try {
-    const data = await get("/api/statistics");
-    document.querySelector("#stats-total").textContent = number(data.total_predictions);
-    document.querySelector("#stats-classes").textContent = `${data.unique_classes} / 9`;
-    document.querySelector("#stats-latest").textContent = data.latest_at
-      ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(data.latest_at))
-      : "Chưa có";
-    document.querySelector("#stats-class-chart").innerHTML = "";
-    renderBars(data.by_class.map((row) => ({ ...row, label: classLabel(row.class_name) })), "label", document.querySelector("#stats-class-chart"));
-    renderDays(data.by_day);
-    renderBars(data.by_fruit.map((row) => ({ ...row, label: fruitLabel(row.fruit) })), "label", document.querySelector("#stats-fruit-chart"));
-    renderBars(data.by_ripeness.map((row) => ({ ...row, label: ripenessLabel(row.ripeness) })), "label", document.querySelector("#stats-ripeness-chart"));
+    renderStatistics(await get("/api/statistics"));
   } catch (error) {
     document.querySelectorAll(".chart-panel").forEach((panel) => {
       const chart = panel.querySelector(".chart-list, .day-chart");

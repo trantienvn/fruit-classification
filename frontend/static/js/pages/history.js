@@ -1,4 +1,6 @@
 import { get, removeHistory } from "../api.js";
+import { SUPABASE_ENABLED } from "../supabase-config.js";
+import { renderStatistics } from "./statistics.js";
 import { classLabel, escapeHtml, formatDate, fruitLabel, number, percent, ripenessLabel } from "../utils.js";
 
 const PAGE_SIZE = 50;
@@ -13,7 +15,9 @@ async function loadHistory() {
   try {
     const data = await get("/api/history", { q: query, class_name: className, limit: PAGE_SIZE, offset });
     document.querySelector("#history-count").textContent = `${number(data.total)} lượt`;
-    document.querySelector("#clear-history").disabled = data.total === 0;
+    const clearButton = document.querySelector("#clear-history");
+    clearButton.disabled = SUPABASE_ENABLED || data.total === 0;
+    if (SUPABASE_ENABLED) clearButton.classList.add("is-hidden");
     const page = Math.floor(offset / PAGE_SIZE) + 1;
     const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
     document.querySelector("#history-page-label").textContent = `${data.total ? page : 0} / ${pages} trang`;
@@ -65,4 +69,12 @@ export async function mount() {
     }
   });
   await loadHistory();
+  try {
+    renderStatistics(await get("/api/statistics"));
+  } catch (error) {
+    document.querySelectorAll(".chart-panel").forEach((panel) => {
+      const chart = panel.querySelector(".chart-list, .day-chart");
+      if (chart) chart.innerHTML = `<p class="chart-empty">${escapeHtml(error.message)}</p>`;
+    });
+  }
 }
